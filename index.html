@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b3c49">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Meu Álbum">
+<title>Nosso Álbum</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script>
+  // aplica o tema antes de desenhar a tela (evita piscar)
+  (function () {
+    var t = localStorage.getItem('album-theme') ||
+      (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    document.documentElement.dataset.theme = t;
+  })();
+</script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<!-- desenho das folhas de bananeira (reaproveitado em toda a página) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="gA" x1="0" x2="1" y1="0" y2="0">
+      <stop offset="0" stop-color="#1e6b35"/><stop offset=".5" stop-color="#46ad4e"/><stop offset="1" stop-color="#2b8a3e"/>
+    </linearGradient>
+    <linearGradient id="gB" x1="0" x2="1" y1="0" y2="0">
+      <stop offset="0" stop-color="#0f4a26"/><stop offset=".5" stop-color="#2f8a3f"/><stop offset="1" stop-color="#1a6330"/>
+    </linearGradient>
+    <linearGradient id="gC" x1="0" x2="1" y1="0" y2="0">
+      <stop offset="0" stop-color="#3b8f2e"/><stop offset=".5" stop-color="#7cc94e"/><stop offset="1" stop-color="#4fa83a"/>
+    </linearGradient>
+  </defs>
+    <symbol id="leafA" viewBox="-115 -440 230 448" overflow="visible">
+      <path d="M0,0 C-22,-24 -108,-120 -102,-250 C-96,-352 -42,-412 0,-432 C42,-412 96,-352 102,-250 C108,-120 22,-24 0,0 Z" fill="url(#gA)"/>
+      <path d="M0,-30 Q-14.439410577552717,-44 -26.253473777368576,-64 M0,-30 Q14.439410577552717,-44 26.253473777368576,-64 M0,-46 Q-20.74534168548937,-60 -37.71880306452613,-80 M0,-46 Q20.74534168548937,-60 37.71880306452613,-80 M0,-62 Q-26.77480446405901,-76 -48.681462661925465,-96 M0,-62 Q26.77480446405901,-76 48.681462661925465,-96 M0,-78 Q-32.437913510790125,-92 -58.97802456507295,-112 M0,-78 Q32.437913510790125,-92 58.97802456507295,-112 M0,-94 Q-37.65024491353676,-108 -68.454990751885,-128 M0,-94 Q37.65024491353676,-108 68.454990751885,-128 M0,-110 Q-42.334094816556394,-124 -76.97108148464798,-144 M0,-110 Q42.334094816556394,-124 76.97108148464798,-144 M0,-126 Q-46.41963780602519,-140 -84.39934146550034,-160 M0,-126 Q46.41963780602519,-140 84.39934146550034,-160 M0,-142 Q-49.845967846130435,-156 -90.62903244750987,-176 M0,-142 Q49.845967846130435,-156 90.62903244750987,-176 M0,-158 Q-52.56200624778068,-172 -95.56728408687395,-192 M0,-158 Q52.56200624778068,-172 95.56728408687395,-192 M0,-174 Q-54.527263134211424,-188 -99.14047842583895,-208 M0,-174 Q54.527263134211424,-188 99.14047842583895,-208 M0,-190 Q-55.712441051788076,-204 -101.2953473668874,-224 M0,-190 Q55.712441051788076,-204 101.2953473668874,-224 M0,-206 Q-56.099871727559275,-220 -101.99976677738049,-240 M0,-206 Q56.099871727559275,-220 101.99976677738049,-240 M0,-222 Q-55.68377946251163,-236 -101.24323538638477,-256 M0,-222 Q55.68377946251163,-236 101.24323538638477,-256 M0,-238 Q-54.47036723393891,-252 -99.03703133443437,-272 M0,-238 Q54.47036723393891,-252 99.03703133443437,-272 M0,-254 Q-52.47772422333783,-268 -95.41404404243241,-288 M0,-254 Q52.47772422333783,-268 95.41404404243241,-288 M0,-270 Q-49.73555614837635,-284 -90.4282839061388,-304 M0,-270 Q49.73555614837635,-284 90.4282839061388,-304 M0,-286 Q-46.284742419064024,-300 -84.15407712557095,-320 M0,-286 Q46.284742419064024,-300 84.15407712557095,-320 M0,-302 Q-42.17672671990555,-316 -76.68495767255554,-336 M0,-302 Q42.17672671990555,-316 76.68495767255554,-336 M0,-318 Q-37.4727501030541,-332 -68.13227291464382,-352 M0,-318 Q37.4727501030541,-332 68.13227291464382,-352 M0,-334 Q-32.24293802527925,-348 -58.6235236823259,-368 M0,-334 Q32.24293802527925,-348 58.6235236823259,-368 M0,-350 Q-26.565254938925186,-364 -48.30046352531851,-384 M0,-350 Q26.565254938925186,-364 48.30046352531851,-384 M0,-366 Q-20.524342021500587,-380 -37.316985493637425,-400 M0,-366 Q20.524342021500587,-380 37.316985493637425,-400 M0,-382 Q-14.210255370674354,-396 -25.83682794668064,-416 M0,-382 Q14.210255370674354,-396 25.83682794668064,-416 M0,-398 Q-7.717123475284115,-412 -14.031133591425663,-432 M0,-398 Q7.717123475284115,-412 14.031133591425663,-432 M0,-414 Q-2.200000000000007,-428 -4.000000000000012,-448 M0,-414 Q2.200000000000007,-428 4.000000000000012,-448" fill="none" stroke="rgba(255,255,255,.13)" stroke-width="1.6"/>
+      <path d="M-104,-190 L-64,-156 M104,-240 L49,-206 M-104,-320 L-56,-286 M104,-360 L68,-326 M-104,-400 L-74,-366 M104,-150 L74,-116" stroke="#0d3b22" stroke-width="3" stroke-linecap="round" opacity=".3"/>
+      <path d="M0,6 Q4,-200 0,-430" fill="none" stroke="#c9ec8a" stroke-width="6" stroke-linecap="round" opacity=".85"/>
+    </symbol>
+    <symbol id="leafB" viewBox="-115 -440 230 448" overflow="visible">
+      <path d="M0,0 C-22,-24 -108,-120 -102,-250 C-96,-352 -42,-412 0,-432 C42,-412 96,-352 102,-250 C108,-120 22,-24 0,0 Z" fill="url(#gB)"/>
+      <path d="M0,-30 Q-14.439410577552717,-44 -26.253473777368576,-64 M0,-30 Q14.439410577552717,-44 26.253473777368576,-64 M0,-46 Q-20.74534168548937,-60 -37.71880306452613,-80 M0,-46 Q20.74534168548937,-60 37.71880306452613,-80 M0,-62 Q-26.77480446405901,-76 -48.681462661925465,-96 M0,-62 Q26.77480446405901,-76 48.681462661925465,-96 M0,-78 Q-32.437913510790125,-92 -58.97802456507295,-112 M0,-78 Q32.437913510790125,-92 58.97802456507295,-112 M0,-94 Q-37.65024491353676,-108 -68.454990751885,-128 M0,-94 Q37.65024491353676,-108 68.454990751885,-128 M0,-110 Q-42.334094816556394,-124 -76.97108148464798,-144 M0,-110 Q42.334094816556394,-124 76.97108148464798,-144 M0,-126 Q-46.41963780602519,-140 -84.39934146550034,-160 M0,-126 Q46.41963780602519,-140 84.39934146550034,-160 M0,-142 Q-49.845967846130435,-156 -90.62903244750987,-176 M0,-142 Q49.845967846130435,-156 90.62903244750987,-176 M0,-158 Q-52.56200624778068,-172 -95.56728408687395,-192 M0,-158 Q52.56200624778068,-172 95.56728408687395,-192 M0,-174 Q-54.527263134211424,-188 -99.14047842583895,-208 M0,-174 Q54.527263134211424,-188 99.14047842583895,-208 M0,-190 Q-55.712441051788076,-204 -101.2953473668874,-224 M0,-190 Q55.712441051788076,-204 101.2953473668874,-224 M0,-206 Q-56.099871727559275,-220 -101.99976677738049,-240 M0,-206 Q56.099871727559275,-220 101.99976677738049,-240 M0,-222 Q-55.68377946251163,-236 -101.24323538638477,-256 M0,-222 Q55.68377946251163,-236 101.24323538638477,-256 M0,-238 Q-54.47036723393891,-252 -99.03703133443437,-272 M0,-238 Q54.47036723393891,-252 99.03703133443437,-272 M0,-254 Q-52.47772422333783,-268 -95.41404404243241,-288 M0,-254 Q52.47772422333783,-268 95.41404404243241,-288 M0,-270 Q-49.73555614837635,-284 -90.4282839061388,-304 M0,-270 Q49.73555614837635,-284 90.4282839061388,-304 M0,-286 Q-46.284742419064024,-300 -84.15407712557095,-320 M0,-286 Q46.284742419064024,-300 84.15407712557095,-320 M0,-302 Q-42.17672671990555,-316 -76.68495767255554,-336 M0,-302 Q42.17672671990555,-316 76.68495767255554,-336 M0,-318 Q-37.4727501030541,-332 -68.13227291464382,-352 M0,-318 Q37.4727501030541,-332 68.13227291464382,-352 M0,-334 Q-32.24293802527925,-348 -58.6235236823259,-368 M0,-334 Q32.24293802527925,-348 58.6235236823259,-368 M0,-350 Q-26.565254938925186,-364 -48.30046352531851,-384 M0,-350 Q26.565254938925186,-364 48.30046352531851,-384 M0,-366 Q-20.524342021500587,-380 -37.316985493637425,-400 M0,-366 Q20.524342021500587,-380 37.316985493637425,-400 M0,-382 Q-14.210255370674354,-396 -25.83682794668064,-416 M0,-382 Q14.210255370674354,-396 25.83682794668064,-416 M0,-398 Q-7.717123475284115,-412 -14.031133591425663,-432 M0,-398 Q7.717123475284115,-412 14.031133591425663,-432 M0,-414 Q-2.200000000000007,-428 -4.000000000000012,-448 M0,-414 Q2.200000000000007,-428 4.000000000000012,-448" fill="none" stroke="rgba(255,255,255,.13)" stroke-width="1.6"/>
+      <path d="M-104,-190 L-64,-156 M104,-240 L49,-206 M-104,-320 L-56,-286 M104,-360 L68,-326 M-104,-400 L-74,-366 M104,-150 L74,-116" stroke="#0d3b22" stroke-width="3" stroke-linecap="round" opacity=".3"/>
+      <path d="M0,6 Q4,-200 0,-430" fill="none" stroke="#c9ec8a" stroke-width="6" stroke-linecap="round" opacity=".85"/>
+    </symbol>
+    <symbol id="leafC" viewBox="-115 -440 230 448" overflow="visible">
+      <path d="M0,0 C-22,-24 -108,-120 -102,-250 C-96,-352 -42,-412 0,-432 C42,-412 96,-352 102,-250 C108,-120 22,-24 0,0 Z" fill="url(#gC)"/>
+      <path d="M0,-30 Q-14.439410577552717,-44 -26.253473777368576,-64 M0,-30 Q14.439410577552717,-44 26.253473777368576,-64 M0,-46 Q-20.74534168548937,-60 -37.71880306452613,-80 M0,-46 Q20.74534168548937,-60 37.71880306452613,-80 M0,-62 Q-26.77480446405901,-76 -48.681462661925465,-96 M0,-62 Q26.77480446405901,-76 48.681462661925465,-96 M0,-78 Q-32.437913510790125,-92 -58.97802456507295,-112 M0,-78 Q32.437913510790125,-92 58.97802456507295,-112 M0,-94 Q-37.65024491353676,-108 -68.454990751885,-128 M0,-94 Q37.65024491353676,-108 68.454990751885,-128 M0,-110 Q-42.334094816556394,-124 -76.97108148464798,-144 M0,-110 Q42.334094816556394,-124 76.97108148464798,-144 M0,-126 Q-46.41963780602519,-140 -84.39934146550034,-160 M0,-126 Q46.41963780602519,-140 84.39934146550034,-160 M0,-142 Q-49.845967846130435,-156 -90.62903244750987,-176 M0,-142 Q49.845967846130435,-156 90.62903244750987,-176 M0,-158 Q-52.56200624778068,-172 -95.56728408687395,-192 M0,-158 Q52.56200624778068,-172 95.56728408687395,-192 M0,-174 Q-54.527263134211424,-188 -99.14047842583895,-208 M0,-174 Q54.527263134211424,-188 99.14047842583895,-208 M0,-190 Q-55.712441051788076,-204 -101.2953473668874,-224 M0,-190 Q55.712441051788076,-204 101.2953473668874,-224 M0,-206 Q-56.099871727559275,-220 -101.99976677738049,-240 M0,-206 Q56.099871727559275,-220 101.99976677738049,-240 M0,-222 Q-55.68377946251163,-236 -101.24323538638477,-256 M0,-222 Q55.68377946251163,-236 101.24323538638477,-256 M0,-238 Q-54.47036723393891,-252 -99.03703133443437,-272 M0,-238 Q54.47036723393891,-252 99.03703133443437,-272 M0,-254 Q-52.47772422333783,-268 -95.41404404243241,-288 M0,-254 Q52.47772422333783,-268 95.41404404243241,-288 M0,-270 Q-49.73555614837635,-284 -90.4282839061388,-304 M0,-270 Q49.73555614837635,-284 90.4282839061388,-304 M0,-286 Q-46.284742419064024,-300 -84.15407712557095,-320 M0,-286 Q46.284742419064024,-300 84.15407712557095,-320 M0,-302 Q-42.17672671990555,-316 -76.68495767255554,-336 M0,-302 Q42.17672671990555,-316 76.68495767255554,-336 M0,-318 Q-37.4727501030541,-332 -68.13227291464382,-352 M0,-318 Q37.4727501030541,-332 68.13227291464382,-352 M0,-334 Q-32.24293802527925,-348 -58.6235236823259,-368 M0,-334 Q32.24293802527925,-348 58.6235236823259,-368 M0,-350 Q-26.565254938925186,-364 -48.30046352531851,-384 M0,-350 Q26.565254938925186,-364 48.30046352531851,-384 M0,-366 Q-20.524342021500587,-380 -37.316985493637425,-400 M0,-366 Q20.524342021500587,-380 37.316985493637425,-400 M0,-382 Q-14.210255370674354,-396 -25.83682794668064,-416 M0,-382 Q14.210255370674354,-396 25.83682794668064,-416 M0,-398 Q-7.717123475284115,-412 -14.031133591425663,-432 M0,-398 Q7.717123475284115,-412 14.031133591425663,-432 M0,-414 Q-2.200000000000007,-428 -4.000000000000012,-448 M0,-414 Q2.200000000000007,-428 4.000000000000012,-448" fill="none" stroke="rgba(255,255,255,.13)" stroke-width="1.6"/>
+      <path d="M-104,-190 L-64,-156 M104,-240 L49,-206 M-104,-320 L-56,-286 M104,-360 L68,-326 M-104,-400 L-74,-366 M104,-150 L74,-116" stroke="#0d3b22" stroke-width="3" stroke-linecap="round" opacity=".3"/>
+      <path d="M0,6 Q4,-200 0,-430" fill="none" stroke="#c9ec8a" stroke-width="6" stroke-linecap="round" opacity=".85"/>
+    </symbol>
+</svg>
+
+<!-- ABERTURA: folhas de bananeira que se abrem -->
+<div id="intro" class="intro" aria-hidden="true">
+  <svg class="leaf l1"><use href="#leafB"/></svg><svg class="leaf l2"><use href="#leafA"/></svg><svg class="leaf l3"><use href="#leafC"/></svg>
+  <svg class="leaf r1"><use href="#leafA"/></svg><svg class="leaf r2"><use href="#leafB"/></svg><svg class="leaf r3"><use href="#leafC"/></svg>
+  <svg class="leaf c1"><use href="#leafB"/></svg><svg class="leaf c2"><use href="#leafA"/></svg>
+</div>
+
+<!-- fundo animado que aparece através do vidro -->
+<div class="blobs" aria-hidden="true"><i></i><i></i><i></i><i></i>
+  <svg class="leaf bg-leaf bl1"><use href="#leafA"/></svg><svg class="leaf bg-leaf bl2"><use href="#leafC"/></svg>
+</div>
+
+<button class="icon-btn theme-btn" id="theme-btn" aria-label="Mudar tema" title="Tema claro/escuro"></button>
+
+<!-- 1. BOAS-VINDAS -->
+<section id="welcome" class="screen welcome" hidden>
+  <!-- folhas emoldurando a tela, balançando com o vento -->
+  <svg class="leaf frame f1"><use href="#leafB"/></svg><svg class="leaf frame f2"><use href="#leafA"/></svg><svg class="leaf frame f3"><use href="#leafC"/></svg><svg class="leaf frame f4"><use href="#leafB"/></svg>
+  <div class="welcome-text">
+    <p class="eyebrow" id="w-place"></p>
+    <h1 class="headline" id="w-title">Bem-vindos!</h1>
+    <p class="w-sub" id="w-sub"></p>
+    <button class="btn btn-light" id="w-enter">Abrir álbum</button>
+  </div>
+  <svg class="waves" viewBox="0 0 1440 320" preserveAspectRatio="none" aria-hidden="true">
+    <path class="wave w1" d="M0,192L60,186.7C120,181,240,171,360,186.7C480,203,600,245,720,245.3C840,245,960,203,1080,176C1200,149,1320,139,1380,133.3L1440,128L1440,320L0,320Z"/>
+    <path class="wave w2" d="M0,256L80,240C160,224,320,192,480,197.3C640,203,800,245,960,256C1120,267,1280,245,1360,234.7L1440,224L1440,320L0,320Z"/>
+  </svg>
+</section>
+
+<!-- 2. NOMES -->
+<section id="setup" class="screen setup" hidden>
+  <div class="card">
+    <p class="eyebrow">Seu álbum</p>
+    <h2 class="headline" id="s-title">Conta pra gente dessa viagem</h2>
+    <p class="muted">Toda vez que encostar o chaveiro no celular, vai aparecer um bem-vindo pra vocês.</p>
+
+    <label class="field" for="place-input">
+      <span>📍 Onde vocês estavam?</span>
+      <input id="place-input" maxlength="40" placeholder="Ex.: Ilhabela" autocomplete="off" enterkeyhint="next">
+    </label>
+
+    <div class="field">
+      <label for="name-input">👋 Quem viveu esse momento?</label>
+      <form id="name-form" class="name-row" autocomplete="off">
+        <input id="name-input" maxlength="30" placeholder="Digite um nome" enterkeyhint="done">
+        <button class="btn btn-sm" type="submit">Adicionar</button>
+      </form>
+      <ul id="chips" class="chips"></ul>
+    </div>
+
+    <button class="btn btn-primary btn-block" id="s-save" disabled>Continuar</button>
+    <button class="btn btn-ghost btn-block" id="s-cancel" hidden>Voltar</button>
+  </div>
+</section>
+
+<!-- 3. ÁLBUM -->
+<section id="album" class="screen album" hidden>
+  <header class="topbar">
+    <div>
+      <p class="eyebrow" id="a-place"></p>
+      <h2 class="headline" id="a-names"></h2>
+    </div>
+    <button class="icon-btn" id="a-edit" aria-label="Editar lugar e nomes" title="Editar lugar e nomes">✎</button>
+  </header>
+
+  <div class="actions" id="actions" hidden>
+    <button class="btn btn-primary" id="a-play">▶ Apresentação</button>
+    <button class="btn" id="a-save">⬇ Salvar fotos</button>
+  </div>
+
+  <label class="dropzone" id="dropzone">
+    <input type="file" id="file" accept="image/*" multiple>
+    <span class="dz-icon">＋</span>
+    <strong id="dz-title">Adicionar fotos</strong>
+    <span class="muted" id="dz-count">0 de 20</span>
+  </label>
+
+  <div id="grid" class="grid"></div>
+
+  <div class="tip" id="install-tip" hidden>
+    <span id="install-text"></span>
+    <button class="btn btn-sm" id="install-btn" hidden>Instalar</button>
+  </div>
+
+  <p class="footnote">As fotos ficam guardadas só neste celular. 📱</p>
+</section>
+
+<!-- CARREGANDO -->
+<div id="loading" class="overlay" hidden>
+  <div class="loader">
+    <div class="ring"></div>
+    <p id="load-text">Guardando suas fotos…</p>
+    <div class="bar"><i id="load-bar"></i></div>
+  </div>
+</div>
+
+<!-- APRESENTAÇÃO -->
+<div id="show" class="show" hidden>
+  <div class="show-bg" id="show-bg"></div>
+  <div class="stage">
+    <img id="img-a" alt="">
+    <img id="img-b" alt="">
+  </div>
+  <div class="progress" id="progress"></div>
+  <div class="show-top">
+    <span class="show-title" id="show-title"></span>
+    <button class="icon-btn dark" id="sh-close" aria-label="Fechar">✕</button>
+  </div>
+  <button class="tap tap-l" id="tap-l" aria-label="Anterior"></button>
+  <button class="tap tap-r" id="tap-r" aria-label="Próxima"></button>
+  <div class="show-bottom">
+    <button class="icon-btn dark" id="sh-pause" aria-label="Pausar">❚❚</button>
+    <span class="counter" id="sh-count"></span>
+    <button class="icon-btn dark" id="sh-share" aria-label="Salvar esta foto">⬇</button>
+    <button class="icon-btn dark" id="sh-del" aria-label="Apagar esta foto">🗑</button>
+  </div>
+</div>
+
+<div id="toast" role="status"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
