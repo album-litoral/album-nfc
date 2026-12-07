@@ -993,3 +993,9 @@ h1, h2 { font-family: var(--font); font-weight: 800; margin: 0; letter-spacing: 
 @keyframes outDrop  { to { transform: translateY(40%) scale(.8) rotate(4deg); opacity: 0; } }
 .layer.dragging { transition: none !important; animation: none !important; }
 .layer.on:not(.dragging) { transition: transform .4s var(--spring); }
+
+/* topo do álbum: voltar, editar e tema na mesma linha e do mesmo tamanho */
+.album { padding-top: max(14px, env(safe-area-inset-top)); }
+.topbar { margin: 0 54px 18px 0; align-items: flex-start; gap: 10px; }
+.topbar .icon-btn, .back-btn { width: 44px; height: 44px; margin: 0; }
+.topbar-text { padding-top: 2px; }
