@@ -5,20 +5,38 @@
    Link do chaveiro:  https://album-litoral.github.io/album-nfc/?lugar=Ilhabela
    ========================================================= */
 
-const MAX_FOTOS = 20;
+/* ---------------- Planos ---------------- */
+// Grátis: 3 álbuns de 10 fotos. Os pagos ainda aparecem como "Em breve".
+const PLANOS = [
+  { id: 'free', nome: 'Grátis',  preco: 'R$ 0',    albuns: 3,  fotos: 10 },
+  { id: 'p5',   nome: 'Praia',   preco: 'R$ 5',    albuns: 5,  fotos: 15 },
+  { id: 'p7',   nome: 'Ilha',    preco: 'R$ 7,50', albuns: 7,  fotos: 15, destaque: true },
+  { id: 'p10',  nome: 'Paraíso', preco: 'R$ 10',   albuns: 10, fotos: 20 },
+];
+const ASSINATURA_ATIVA = false; // quando tiver pagamento, liga aqui
+function plano() {
+  let id = 'free';
+  try { id = localStorage.getItem('album-plano') || 'free'; } catch {}
+  return PLANOS.find((p) => p.id === id) || PLANOS[0];
+}
+const maxFotos = () => plano().fotos;
+const maxAlbuns = () => plano().albuns;
+const planoTopo = () => plano().id === PLANOS[PLANOS.length - 1].id;
+
 const LADO_MAX = 1800;      // px — reduz fotos gigantes pra caber bem no celular
 const QUALIDADE = 0.85;
 const TEMPO_SLIDE = 5000;   // ms por foto na apresentação
 
 const params = new URLSearchParams(location.search);
 const LUGAR = (params.get('lugar') || '').trim().slice(0, 40);
-const ALBUM = 'album:' + (LUGAR.toLowerCase() || 'padrao'); // um álbum por lugar/chaveiro
+const LUGAR_KEY = LUGAR ? 'album:' + LUGAR.toLowerCase() : null; // álbum ligado ao chaveiro
+let ALBUM = null; // álbum aberto agora
 
 const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const ic = (n) => `<svg class="i"><use href="#i-${n}"/></svg>`;
-const state = { names: [], place: '', photos: [] }; // photos: [{id, url, created}]
-const placeName = () => state.place || LUGAR;
+const state = { names: [], place: '', photos: [], created: 0, isNew: false };
+const placeName = () => state.place || (ALBUM === LUGAR_KEY ? LUGAR : '');
 
 /* ---------------- Banco de dados (no celular) ---------------- */
 const dbp = new Promise((res, rej) => {
@@ -41,26 +59,45 @@ function run(store, mode, fn) {
     t.onabort = () => rej(t.error || new Error('abort'));
   }));
 }
-const LS_META = 'album-nfc-meta:' + ALBUM;
+const LS = 'album-nfc-meta:';
 const db = {
-  async getMeta() {
+  async getMeta(id = ALBUM) {
     try {
-      const m = await run('meta', 'readonly', (s) => s.get(ALBUM));
+      const m = await run('meta', 'readonly', (s) => s.get(id));
       if (m) return m;
     } catch (e) { console.warn(e); }
-    try { return JSON.parse(localStorage.getItem(LS_META)); } catch { return null; }
+    try { return JSON.parse(localStorage.getItem(LS + id)); } catch { return null; }
   },
-  async setMeta(m) {
-    const rec = { ...m, album: ALBUM };
+  async setMeta(m, id = ALBUM) {
+    const rec = { ...m, album: id };
     let ok = false;
-    try { localStorage.setItem(LS_META, JSON.stringify(rec)); ok = true; } catch (e) { console.warn(e); }
+    try { localStorage.setItem(LS + id, JSON.stringify(rec)); ok = true; } catch (e) { console.warn(e); }
     try { await run('meta', 'readwrite', (s) => s.put(rec)); ok = true; } catch (e) { console.warn(e); }
     if (!ok) throw new Error('sem armazenamento');
   },
-  listPhotos: () => run('photos', 'readonly', (s) => s.index('album').getAll(ALBUM)),
+  async listAlbums() {
+    const map = new Map();
+    try { (await run('meta', 'readonly', (s) => s.getAll())).forEach((m) => map.set(m.album, m)); } catch (e) { console.warn(e); }
+    try {
+      for (let k = 0; k < localStorage.length; k++) {
+        const key = localStorage.key(k);
+        if (!key.startsWith(LS)) continue;
+        const m = JSON.parse(localStorage.getItem(key));
+        if (m && m.album && !map.has(m.album)) map.set(m.album, m);
+      }
+    } catch {}
+    return [...map.values()].filter((m) => m.names && m.names.length);
+  },
+  listPhotos: (id = ALBUM) => run('photos', 'readonly', (s) => s.index('album').getAll(id)),
   addPhoto: (p, created) => run('photos', 'readwrite', (s) => s.add({ ...p, album: ALBUM, created })),
   putPhoto: (id, p, created) => run('photos', 'readwrite', (s) => s.put({ ...p, id, album: ALBUM, created })),
   delPhoto: (id) => run('photos', 'readwrite', (s) => s.delete(id)),
+  async delAlbum(id) {
+    const photos = await db.listPhotos(id);
+    await run('photos', 'readwrite', (s) => { photos.forEach((p) => s.delete(p.id)); return null; });
+    try { await run('meta', 'readwrite', (s) => s.delete(id)); } catch {}
+    try { localStorage.removeItem(LS + id); } catch {}
+  },
 };
 
 /* ---------------- Utilidades ---------------- */
@@ -99,10 +136,10 @@ function namesParts(n) {
   });
   return out;
 }
-function setPlace(el) {
-  el.innerHTML = ic(placeName() ? 'pin' : 'sparkle');
+function setPlace(el, place = placeName()) {
+  el.innerHTML = ic(place ? 'pin' : 'sparkle');
   const s = document.createElement('span');
-  s.textContent = placeName() || 'Nosso álbum';
+  s.textContent = place || 'Nosso álbum';
   el.append(s);
 }
 let toastTimer;
@@ -111,16 +148,17 @@ function toast(msg) {
   t.textContent = msg;
   t.classList.add('on');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove('on'), 3200);
+  toastTimer = setTimeout(() => t.classList.remove('on'), 3400);
 }
 function show(id) {
-  ['welcome', 'setup', 'album'].forEach((s) => {
+  ['welcome', 'setup', 'album', 'home'].forEach((s) => {
     const el = $(s);
     const was = !el.hidden;
     el.hidden = s !== id;
     if (s === id && !was) { el.classList.remove('enter'); void el.offsetWidth; el.classList.add('enter'); }
   });
   window.scrollTo(0, 0);
+  updateThemeBtn();
 }
 // respingo de luz onde o dedo toca
 document.addEventListener('pointerdown', (e) => {
@@ -168,6 +206,129 @@ async function compress(file) {
   }
 }
 
+/* ---------------- Abrir / criar álbuns ---------------- */
+async function loadAlbum(id) {
+  state.photos.forEach((p) => URL.revokeObjectURL(p.url));
+  ALBUM = id;
+  editMode = false;
+  const meta = await db.getMeta(id);
+  state.names = (meta && meta.names) || [];
+  state.place = (meta && meta.place) || '';
+  state.created = (meta && meta.created) || Date.now();
+  state.isNew = false;
+  state.photos = [];
+  try {
+    const recs = await db.listPhotos(id);
+    state.photos = recs.sort((a, b) => a.created - b.created)
+      .map((r) => ({ id: r.id, url: toURL(r), created: r.created }));
+  } catch (err) {
+    console.error(err);
+    toast('Seu navegador bloqueou o armazenamento. Saia do modo anônimo.');
+  }
+  if (meta) db.setMeta({ ...meta, opened: Date.now() }, id).catch(() => {});
+  document.title = (placeName() || 'Nosso Álbum') + ' · Nosso Álbum';
+}
+async function newAlbum(id) {
+  const albums = await db.listAlbums();
+  if (albums.length >= maxAlbuns()) {
+    openPlans(`Seu plano guarda até ${maxAlbuns()} álbuns. Pra criar mais, escolha um plano maior.`);
+    return false;
+  }
+  state.photos.forEach((p) => URL.revokeObjectURL(p.url));
+  ALBUM = id || 'album:' + Date.now();
+  state.names = []; state.place = id === LUGAR_KEY ? LUGAR : ''; state.photos = [];
+  state.created = Date.now(); state.isNew = true;
+  openSetup();
+  return true;
+}
+
+/* ---------------- Meus álbuns ---------------- */
+async function renderHome() {
+  const albums = (await db.listAlbums()).sort((a, b) => (b.opened || b.created || 0) - (a.opened || a.created || 0));
+  const p = plano();
+  $('plan-name').textContent = 'Plano ' + p.nome.toLowerCase();
+  $('plan-desc').textContent = `${p.albuns} álbuns de ${p.fotos} fotos`;
+  $('plan-use').textContent = `${albums.length}/${p.albuns}`;
+  $('plan-bar').classList.toggle('full', albums.length >= p.albuns);
+  headline($('h-title'), [{ t: 'Meus ' }, { t: 'álbuns', hl: true }], 100);
+
+  const cards = await Promise.all(albums.map(async (m, i) => {
+    let photos = [];
+    try { photos = (await db.listPhotos(m.album)).sort((a, b) => a.created - b.created); } catch {}
+    const c = document.createElement('button');
+    c.type = 'button';
+    c.className = 'album-card';
+    c.style.setProperty('--i', i);
+    const cover = document.createElement('div');
+    cover.className = 'album-cover';
+    if (photos[0]) {
+      const img = document.createElement('img');
+      img.src = toURL(photos[0]); img.alt = '';
+      cover.append(img);
+    } else cover.innerHTML = ic('image');
+    // mini pilha de fotos por trás da capa
+    if (photos[1]) cover.style.setProperty('--back', `url("${toURL(photos[1])}")`);
+    const txt = document.createElement('div');
+    txt.className = 'album-txt';
+    const pl = document.createElement('p'); pl.className = 'eyebrow'; setPlace(pl, m.place || (m.album === LUGAR_KEY ? LUGAR : ''));
+    const nm = document.createElement('strong'); nm.textContent = joinNames(m.names);
+    const ct = document.createElement('small');
+    ct.textContent = `${photos.length} de ${maxFotos()} fotos`;
+    txt.append(pl, nm, ct);
+    const go = document.createElement('span'); go.className = 'album-go'; go.innerHTML = ic('right');
+    c.append(cover, txt, go);
+    c.onclick = async () => { await loadAlbum(m.album); renderAlbum(); show('album'); };
+    return c;
+  }));
+
+  const locked = albums.length >= maxAlbuns();
+  const add = document.createElement('button');
+  add.type = 'button';
+  add.className = 'album-card album-new' + (locked ? ' locked' : '');
+  add.style.setProperty('--i', albums.length);
+  add.innerHTML = locked
+    ? `<span class="album-cover">${ic('lock')}</span><span class="album-txt"><strong>Desbloquear mais álbuns</strong><small>Você usou os ${maxAlbuns()} do seu plano</small></span><span class="album-go">${ic('crown')}</span>`
+    : `<span class="album-cover">${ic('plus')}</span><span class="album-txt"><strong>Novo álbum</strong><small>Restam ${maxAlbuns() - albums.length} no seu plano</small></span><span class="album-go">${ic('right')}</span>`;
+  add.onclick = () => (locked ? openPlans() : newAlbum());
+  $('albums').replaceChildren(...cards, add);
+  show('home');
+}
+$('plan-bar').onclick = () => openPlans();
+$('a-back').onclick = () => renderHome();
+
+/* ---------------- Planos ---------------- */
+function openPlans(why) {
+  $('plans-why').textContent = why || 'Escolha um plano para ter mais álbuns e mais fotos em cada um.';
+  headline($('plans-title'), [{ t: 'Guarde mais ' }, { t: 'viagens', hl: true }], 100);
+  const atual = plano().id;
+  $('plan-cards').replaceChildren(...PLANOS.map((p, i) => {
+    const c = document.createElement('div');
+    c.className = 'plan-card' + (p.destaque ? ' best' : '') + (p.id === atual ? ' current' : '');
+    c.style.setProperty('--i', i);
+    const tag = p.id === atual ? '<span class="plan-tag">Seu plano</span>' : p.destaque ? '<span class="plan-tag hot">Mais escolhido</span>' : '';
+    const btn = p.id === atual
+      ? `<button class="btn btn-sm" disabled>${ic('check')}<span>Ativo</span></button>`
+      : p.id === 'free'
+        ? ''
+        : `<button class="btn btn-sm btn-primary" ${ASSINATURA_ATIVA ? '' : 'disabled'}>${ASSINATURA_ATIVA ? 'Assinar' : 'Em breve'}</button>`;
+    c.innerHTML = `${tag}
+      <div class="plan-top"><strong>${p.nome}</strong><span class="plan-price">${p.preco}<small>${p.id === 'free' ? '' : '/mês'}</small></span></div>
+      <ul>
+        <li>${ic('album')}<span><b>${p.albuns}</b> álbuns</span></li>
+        <li>${ic('image')}<span><b>${p.fotos}</b> fotos por álbum</span></li>
+      </ul>${btn}`;
+    return c;
+  }));
+  $('plans').hidden = false;
+  document.body.style.overflow = 'hidden';
+}
+function closePlans() {
+  $('plans').hidden = true;
+  if ($('show').hidden && $('review').hidden) document.body.style.overflow = '';
+}
+$('plans-close').onclick = closePlans;
+$('plans').addEventListener('click', (e) => { if (e.target.id === 'plans') closePlans(); });
+
 /* ---------------- Carregando (barra) ---------------- */
 function loading(on, text, pct) {
   $('loading').hidden = !on;
@@ -195,6 +356,11 @@ function pickerDone() {
 $('picking-cancel').onclick = pickerDone;
 // a área de soltar é um <label>: o toque nela abre a galeria; só mostramos o aviso
 $('dropzone').addEventListener('click', (e) => {
+  if (state.photos.length >= maxFotos()) {
+    e.preventDefault();
+    if (!planoTopo()) openPlans(`Seu plano guarda até ${maxFotos()} fotos por álbum. Pra colocar mais, escolha um plano maior.`);
+    return;
+  }
   if (e.target.id === 'file') { $('picking').hidden = false; pickWatch = setTimeout(pickerDone, 90000); }
 });
 
@@ -211,12 +377,10 @@ function renderWelcome() {
     : 'Que tal guardar as fotos desse lugar?';
   $('w-enter').innerHTML = q ? ic('play') + '<span>Relembrar</span>' : ic('image') + '<span>Adicionar fotos</span>';
   show('welcome');
-  updateThemeBtn();
 }
 $('w-enter').onclick = () => {
   renderAlbum();
   show('album');
-  updateThemeBtn();
   if (state.photos.length) openShow(0, true);
 };
 
@@ -241,23 +405,37 @@ function renderChips() {
   }));
   canSave();
 }
-function openSetup() {
+async function openSetup() {
   draft = [...state.names];
-  const editing = state.names.length > 0;
+  const editing = !state.isNew;
+  const hasAlbums = (await db.listAlbums()).length > 0;
   $('place-input').value = placeName();
   $('name-input').value = '';
-  $('s-save').textContent = editing ? 'Salvar' : 'Continuar';
-  $('s-cancel').hidden = !editing;
+  $('s-eyebrow').textContent = editing ? 'Seu álbum' : 'Novo álbum';
+  $('s-save').textContent = editing ? 'Salvar' : 'Criar álbum';
+  $('s-cancel').hidden = !editing && !hasAlbums;
+  $('s-delete').hidden = !editing;
   headline($('s-title'), [{ t: editing ? 'Editar ' : 'Conta pra gente ' }, { t: editing ? 'seu álbum' : 'dessa viagem', hl: true }], 150);
   renderChips();
   show('setup');
-  updateThemeBtn();
 }
 $('name-input').addEventListener('input', canSave);
 $('place-input').addEventListener('keydown', (e) => {
   if (e.key === 'Enter') { e.preventDefault(); $('name-input').focus(); }
 });
-$('s-cancel').onclick = () => { renderAlbum(); show('album'); updateThemeBtn(); };
+$('s-cancel').onclick = () => {
+  if (state.isNew) return renderHome();
+  renderAlbum(); show('album');
+};
+$('s-delete').onclick = async () => {
+  if (!confirm(`Apagar o álbum "${placeName() || joinNames(state.names)}" e todas as fotos dele? Isso não pode ser desfeito.`)) return;
+  await db.delAlbum(ALBUM);
+  state.photos.forEach((p) => URL.revokeObjectURL(p.url));
+  state.photos = []; ALBUM = null;
+  toast('Álbum apagado');
+  if ((await db.listAlbums()).length) renderHome();
+  else newAlbum();
+};
 $('name-form').onsubmit = (e) => {
   e.preventDefault();
   const v = $('name-input').value.trim().replace(/\s+/g, ' ');
@@ -280,18 +458,19 @@ $('s-save').onclick = async () => {
   state.names = [...draft];
   state.place = cap($('place-input').value).slice(0, 40);
   try {
-    await db.setMeta({ names: state.names, place: state.place });
+    await db.setMeta({ names: state.names, place: state.place, created: state.created, opened: Date.now() });
   } catch (err) {
     console.error(err);
     toast('Não deu pra salvar neste navegador. Saia do modo anônimo e tente de novo.');
     return;
   }
+  const wasNew = state.isNew;
+  state.isNew = false;
   requestPersist();
-  if (placeName()) document.title = placeName() + ' · Nosso Álbum';
+  document.title = (placeName() || 'Nosso Álbum') + ' · Nosso Álbum';
   renderAlbum();
   show('album');
-  updateThemeBtn();
-  toast('Salvo! ✨');
+  toast(wasNew ? 'Álbum criado! Agora escolha as fotos ✨' : 'Salvo! ✨');
 };
 $('a-edit').onclick = openSetup;
 
@@ -313,17 +492,21 @@ function renderAlbum() {
   setPlace($('a-place'));
   const names = joinNames(state.names);
   if ($('a-names').getAttribute('aria-label') !== names) headline($('a-names'), namesParts(state.names), 100);
-  const q = state.photos.length;
+  const q = state.photos.length, max = maxFotos();
   if (!q) editMode = false;
   $('actions').hidden = !q;
   $('a-editmode').classList.toggle('on', editMode);
   $('a-editmode-t').textContent = editMode ? 'Pronto' : 'Trocar / remover';
   $('a-editmode').querySelector('use').setAttribute('href', editMode ? '#i-check' : '#i-swap');
-  $('dz-count').textContent = `${q} de ${MAX_FOTOS} fotos`;
-  $('dz-title').textContent = q >= MAX_FOTOS ? 'Álbum completo ✨' : q ? 'Adicionar mais fotos' : 'Escolher fotos da galeria';
-  $('dropzone').classList.toggle('full', q >= MAX_FOTOS);
+  const full = q >= max;
+  $('dz-count').textContent = `${Math.min(q, max)} de ${max} fotos`;
+  $('dz-title').textContent = full ? (planoTopo() ? 'Álbum completo ✨' : 'Álbum completo · ver planos') : q ? 'Adicionar mais fotos' : 'Escolher fotos da galeria';
+  $('dropzone').classList.toggle('full', full);
+  $('dropzone').classList.toggle('upsell', full && !planoTopo());
+  $('dropzone').querySelector('.dz-icon use').setAttribute('href', full ? (planoTopo() ? '#i-check' : '#i-crown') : '#i-plus');
   $('dropzone').classList.toggle('big', !q);
-  $('gallery-hint').hidden = q >= MAX_FOTOS;
+  $('file').disabled = full;
+  $('gallery-hint').hidden = full;
   $('grid').classList.toggle('editing', editMode);
   $('grid').replaceChildren(...state.photos.map((p, i) => {
     const b = document.createElement('div');
@@ -362,7 +545,7 @@ function swapSaved(i) {
     await sleep(400);
     loading(false);
     renderAlbum();
-    if (!$('show').hidden) { buildProgress(); go(i); }
+    if (!$('show').hidden) { buildDots(); go(i, 'fx-zoom'); }
     toast('Foto trocada');
   };
   openPicker($('file-one'));
@@ -401,11 +584,11 @@ dz.ondrop = (e) => {
 
 /* ---------------- Confirmar fotos (antes da apresentação) ---------------- */
 let pending = []; // [{rec, url}]
-const room = () => MAX_FOTOS - state.photos.length - pending.length;
+const room = () => maxFotos() - state.photos.length - pending.length;
 
 async function prepare(files) {
   const free = room();
-  if (free <= 0) { toast(`O álbum já está com ${MAX_FOTOS} fotos`); return; }
+  if (free <= 0) { toast(`Seu plano guarda até ${maxFotos()} fotos por álbum`); return; }
   const sel = files.slice(0, free);
   loading(true, 'Preparando as fotos…', 0);
   for (let i = 0; i < sel.length; i++) {
@@ -418,7 +601,9 @@ async function prepare(files) {
   loading(true, 'Prontinho! ✨', 100);
   await sleep(350);
   loading(false);
-  if (files.length > free) toast(`Cabiam só mais ${free} — pegamos as primeiras ${free}.`);
+  if (files.length > free) {
+    toast(`Seu plano guarda ${maxFotos()} fotos por álbum — pegamos as primeiras ${free}.`);
+  }
 }
 async function startReview(files) {
   if (!files.length) return;
@@ -441,7 +626,7 @@ function closeReview() {
 function renderReview() {
   const n = pending.length;
   const total = state.photos.length + n;
-  $('rv-sub').textContent = `${n} ${n === 1 ? 'foto nova' : 'fotos novas'} · ${total} de ${MAX_FOTOS} no álbum. Troque ou remova antes de confirmar.`;
+  $('rv-sub').textContent = `${n} ${n === 1 ? 'foto nova' : 'fotos novas'} · ${total} de ${maxFotos()} no álbum. Troque ou remova antes de confirmar.`;
   $('rv-ok-t').textContent = n ? 'Confirmar e assistir' : 'Confirmar';
   $('rv-ok').disabled = !n;
   const tiles = pending.map((p, i) => {
@@ -476,13 +661,18 @@ function renderReview() {
     ));
     return t;
   });
+  const add = document.createElement('button');
+  add.className = 'tile tile-add';
+  add.type = 'button';
+  add.style.setProperty('--i', n);
   if (room() > 0) {
-    const add = document.createElement('button');
-    add.className = 'tile tile-add';
-    add.type = 'button';
-    add.style.setProperty('--i', n);
     add.innerHTML = ic('plus') + `<span>Mais fotos</span><small>cabem ${room()}</small>`;
     add.onclick = () => openPicker($('file-more'));
+    tiles.push(add);
+  } else if (!planoTopo()) {
+    add.classList.add('tile-lock');
+    add.innerHTML = ic('crown') + `<span>Quer mais?</span><small>ver planos</small>`;
+    add.onclick = () => openPlans(`Seu plano guarda até ${maxFotos()} fotos por álbum. Pra colocar mais, escolha um plano maior.`);
     tiles.push(add);
   }
   $('rv-grid').replaceChildren(...tiles);
@@ -552,12 +742,21 @@ $('a-save').onclick = () => saveToPhone(state.photos);
 $('a-play').onclick = () => openShow(0, true);
 
 /* ---------------- Apresentação ---------------- */
-// cada foto entra com um efeito diferente
-const EFEITOS = ['fx-zoom', 'fx-slide', 'fx-blur', 'fx-circle', 'fx-rotate', 'fx-wipe', 'fx-flip', 'fx-fade'];
+// 16 jeitos diferentes de uma foto entrar (sem repetir em sequência)
+const EFEITOS = ['fx-zoom', 'fx-slide', 'fx-blur', 'fx-circle', 'fx-rotate', 'fx-wipe', 'fx-flip', 'fx-fade',
+  'fx-zoomout', 'fx-rise', 'fx-diamond', 'fx-split', 'fx-blinds', 'fx-spin', 'fx-tilt', 'fx-curtain'];
+// e 4 jeitos da foto anterior sair
+const SAIDAS = ['out-fade', 'out-zoom', 'out-left', 'out-drop'];
 const LEGENDAS = ['Que dia lindo ☀️', 'Lembra disso? 🥥', 'Momento perfeito 🌺', 'Pé na areia 🏝️', 'Água quentinha 🌊',
   'Bora voltar? 🌴', 'Só alegria 🍹', 'Cenário de filme 🎬', 'Paraíso 🐚', 'Vibe tropical 🍍'];
-const sh = { i: 0, layer: 0, paused: false, timer: null, startedAt: 0, left: TEMPO_SLIDE, phase: 'photo' };
+const sh = { i: 0, layer: 0, paused: false, timer: null, startedAt: 0, left: TEMPO_SLIDE, phase: 'photo', fxOrder: [] };
 
+// embaralha a ordem dos efeitos para cada apresentação
+function shuffleFx() {
+  const a = [...EFEITOS];
+  for (let k = a.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [a[k], a[j]] = [a[j], a[k]]; }
+  sh.fxOrder = a;
+}
 function openShow(i, withIntro = false) {
   if (!state.photos.length) return;
   $('show-title').querySelector('span').textContent = placeName() || joinNames(state.names);
@@ -567,9 +766,10 @@ function openShow(i, withIntro = false) {
   $('show').classList.remove('paused', 'ended');
   setPauseIcon();
   $('sh-end').hidden = true;
-  buildProgress();
+  shuffleFx();
+  buildDots();
   startParticles();
-  ['ly-a', 'ly-b'].forEach((id) => { $(id).className = 'layer'; });
+  ['ly-a', 'ly-b'].forEach((id) => { $(id).className = 'layer'; $(id).style.transform = ''; });
   if (withIntro) playIntro(i);
   else go(i);
 }
@@ -585,13 +785,11 @@ function playIntro(i) {
   sh.phase = 'intro';
   $('show').classList.add('intro-on');
   setPlace($('sh-intro-place'));
-  const n = state.names;
-  headline($('sh-intro-names'), namesParts(n), 200);
+  headline($('sh-intro-names'), namesParts(state.names), 200);
   const q = state.photos.length;
   $('sh-intro-sub').textContent = `${q} ${q === 1 ? 'lembrança' : 'lembranças'} · ${new Date().toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }).replace(/^./, (c) => c.toUpperCase())}`;
   $('sh-intro').hidden = false;
-  const first = state.photos[i];
-  $('show-bg').style.backgroundImage = `url("${first.url}")`;
+  $('show-bg').style.backgroundImage = `url("${state.photos[i].url}")`;
   clearTimeout(sh.timer);
   sh.timer = setTimeout(() => {
     $('sh-intro').classList.add('leaving');
@@ -603,18 +801,23 @@ function playIntro(i) {
     }, 600);
   }, 2800);
 }
-function buildProgress() {
-  $('progress').replaceChildren(...state.photos.map(() => {
-    const s = document.createElement('span');
-    s.append(document.createElement('i'));
-    return s;
-  }));
+// pontinhos discretos (no lugar das linhas do topo)
+function buildDots() {
+  const n = state.photos.length;
+  $('dots').replaceChildren(...state.photos.map(() => document.createElement('i')));
+  $('dots').classList.toggle('many', n > 12);
 }
 function setPauseIcon() {
   $('sh-pause').innerHTML = ic(sh.paused ? 'play' : 'pause');
   $('sh-pause').setAttribute('aria-label', sh.paused ? 'Continuar' : 'Pausar');
 }
-function go(i) {
+function restartRing() {
+  const r = $('ring');
+  r.style.animation = 'none'; void r.getBoundingClientRect();
+  r.style.animation = '';
+  r.style.setProperty('--dur', TEMPO_SLIDE + 'ms');
+}
+function go(i, forceFx, forceOut) {
   const n = state.photos.length;
   if (!n) return closeShow();
   if (i >= n && sh.phase === 'photo' && !sh.manual) return showEnd();
@@ -624,15 +827,23 @@ function go(i) {
   $('show').classList.remove('ended');
   sh.i = ((i % n) + n) % n;
 
-  // troca de camada com um efeito diferente a cada foto + zoom suave (Ken Burns)
+  // troca de camada: a nova entra com um efeito, a velha sai com outro
   const layers = [$('ly-a'), $('ly-b')];
   const next = layers[sh.layer ^ 1], cur = layers[sh.layer];
-  const img = next.querySelector('img');
-  img.src = state.photos[sh.i].url;
+  next.querySelector('img').src = state.photos[sh.i].url;
+  next.style.transform = '';
   next.className = 'layer';
   void next.offsetWidth;
-  next.className = 'layer on ' + EFEITOS[sh.i % EFEITOS.length] + ' kb' + (1 + (sh.i % 3));
-  cur.className = cur.className.includes('on') ? 'layer out' : 'layer';
+  const fx = forceFx || sh.fxOrder[sh.i % sh.fxOrder.length];
+  const kb = `kb${1 + (sh.i % 3)}`;
+  next.className = `layer on ${fx} ${kb}`;
+  // quando terminar de entrar, tira o efeito (assim arrastar com o dedo não repete a animação)
+  next.onanimationend = (e) => {
+    if (e.target === next && next.classList.contains('on')) next.className = `layer on ${kb}`;
+  };
+  const out = forceOut || SAIDAS[sh.i % SAIDAS.length];
+  cur.style.transform = '';
+  cur.className = cur.className.includes('on') ? 'layer out ' + out : 'layer';
   sh.layer ^= 1;
   $('show-bg').style.backgroundImage = `url("${state.photos[sh.i].url}")`;
 
@@ -643,15 +854,8 @@ function go(i) {
   cap.querySelector('em').textContent = LEGENDAS[sh.i % LEGENDAS.length];
   cap.classList.add('on');
 
-  // barrinhas de progresso
-  [...$('progress').children].forEach((s, k) => {
-    s.className = k < sh.i ? 'done' : '';
-    s.firstChild.style.animation = 'none';
-    void s.offsetWidth;
-    s.firstChild.style.animation = '';
-  });
-  $('progress').children[sh.i].className = 'now';
-  $('progress').style.setProperty('--dur', TEMPO_SLIDE + 'ms');
+  [...$('dots').children].forEach((d, k) => d.classList.toggle('on', k === sh.i));
+  restartRing();
 
   sh.left = TEMPO_SLIDE;
   schedule();
@@ -660,7 +864,6 @@ function showEnd() {
   clearTimeout(sh.timer);
   sh.phase = 'end';
   $('show').classList.add('ended');
-  [...$('progress').children].forEach((s) => (s.className = 'done'));
   $('sh-caption').classList.remove('on');
   headline($('sh-end-title'), [{ t: 'Que ' }, { t: 'viagem!', hl: true }], 150);
   $('sh-end').hidden = false;
@@ -697,12 +900,13 @@ function togglePause() {
     sh.left = Math.max(300, sh.left - (Date.now() - sh.startedAt));
   } else schedule();
 }
+// passar com o dedo/botões: a foto desliza no sentido do gesto
 function step(d) {
   if (sh.phase === 'intro') return;
-  if (sh.phase === 'end') { if (d < 0) { sh.manual = true; go(state.photos.length - 1); } return; }
+  if (sh.phase === 'end') { if (d < 0) { sh.manual = true; go(state.photos.length - 1, 'fx-swipe-r', 'out-right'); } return; }
   if (d > 0 && sh.i === state.photos.length - 1) return showEnd();
   sh.manual = true;
-  go(sh.i + d);
+  go(sh.i + d, d > 0 ? 'fx-swipe-l' : 'fx-swipe-r', d > 0 ? 'out-left' : 'out-right');
 }
 
 // partículas: folhinhas e brilhos flutuando
@@ -736,6 +940,7 @@ $('sh-prev').onclick = () => step(-1);
 $('sh-next').onclick = () => step(1);
 ['tap-l', 'tap-r'].forEach((id, k) => {
   $(id).onclick = (e) => {
+    if (dragMoved) return;
     const now = Date.now();
     if (now - lastTap < 300) { heart(e.clientX, e.clientY); lastTap = 0; return; }
     lastTap = now;
@@ -751,9 +956,9 @@ $('sh-del').onclick = async () => {
   const i = sh.i;
   if (!(await removeSaved(i))) return;
   if (!state.photos.length) return closeShow();
-  buildProgress();
+  buildDots();
   sh.manual = true;
-  go(Math.min(i, state.photos.length - 1));
+  go(Math.min(i, state.photos.length - 1), 'fx-zoomout', 'out-drop');
 };
 $('sh-again').onclick = () => { burst(); openShow(0, true); };
 $('sh-album').onclick = closeShow;
@@ -764,14 +969,30 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'ArrowLeft') step(-1);
   if (e.key === ' ') { e.preventDefault(); togglePause(); }
 });
-// arrastar pro lado no celular
-let touchX = null;
-$('show').addEventListener('touchstart', (e) => { touchX = e.touches[0].clientX; }, { passive: true });
+
+// arrastar: a foto acompanha o dedo e, ao soltar, passa pra próxima/anterior
+let dragX = null, dragMoved = false;
+$('show').addEventListener('touchstart', (e) => {
+  if (sh.phase !== 'photo' || e.target.closest('.show-bottom, .show-top')) return;
+  dragX = e.touches[0].clientX; dragMoved = false;
+}, { passive: true });
+$('show').addEventListener('touchmove', (e) => {
+  if (dragX == null) return;
+  const dx = e.touches[0].clientX - dragX;
+  if (Math.abs(dx) > 8) dragMoved = true;
+  const cur = [$('ly-a'), $('ly-b')][sh.layer];
+  cur.classList.add('dragging');
+  cur.style.transform = `translateX(${dx}px) rotate(${dx / 40}deg) scale(${1 - Math.min(Math.abs(dx), 300) / 2500})`;
+}, { passive: true });
 $('show').addEventListener('touchend', (e) => {
-  if (touchX == null) return;
-  const dx = e.changedTouches[0].clientX - touchX;
-  touchX = null;
-  if (Math.abs(dx) > 50) step(dx < 0 ? 1 : -1);
+  if (dragX == null) return;
+  const dx = e.changedTouches[0].clientX - dragX;
+  dragX = null;
+  const cur = [$('ly-a'), $('ly-b')][sh.layer];
+  cur.classList.remove('dragging');
+  if (Math.abs(dx) > 60) step(dx < 0 ? 1 : -1);
+  else cur.style.transform = '';
+  setTimeout(() => { dragMoved = false; }, 50);
 });
 
 /* ---------------- Tema claro / escuro ---------------- */
@@ -834,20 +1055,23 @@ const introOpening = new Promise((resolve) => {
 /* ---------------- Início ---------------- */
 (async function init() {
   if (LUGAR) document.title = LUGAR + ' · Nosso Álbum';
-  const meta = await db.getMeta();
-  state.names = (meta && meta.names) || [];
-  state.place = (meta && meta.place) || '';
-  if (placeName()) document.title = placeName() + ' · Nosso Álbum';
-  try {
-    const recs = await db.listPhotos();
-    state.photos = recs.sort((a, b) => a.created - b.created)
-      .map((r) => ({ id: r.id, url: toURL(r), created: r.created }));
-  } catch (err) {
-    console.error(err);
-    toast('Seu navegador bloqueou o armazenamento. Saia do modo anônimo.');
+  const albums = (await db.listAlbums()).sort((a, b) => (b.opened || b.created || 0) - (a.opened || a.created || 0));
+  let startAt = 'welcome';
+  if (LUGAR_KEY && albums.some((a) => a.album === LUGAR_KEY)) {
+    await loadAlbum(LUGAR_KEY);              // chaveiro de um álbum que já existe
+  } else if (LUGAR_KEY && albums.length < maxAlbuns()) {
+    startAt = 'new';                          // chaveiro novo: cria o álbum desse lugar
+  } else if (albums.length) {
+    await loadAlbum(albums[0].album);         // abre o último álbum usado
+    if (LUGAR_KEY) startAt = 'full';
+  } else {
+    startAt = 'new';
   }
   // a tela aparece enquanto as folhas da abertura se abrem
   await introOpening;
-  if (!state.names.length) openSetup();
-  else renderWelcome();
+  if (startAt === 'new') await newAlbum(LUGAR_KEY || undefined);
+  else if (startAt === 'full') {
+    await renderHome();
+    openPlans(`Você já tem ${albums.length} álbuns, o máximo do seu plano. Pra criar o álbum de ${LUGAR}, escolha um plano maior.`);
+  } else renderWelcome();
 })();

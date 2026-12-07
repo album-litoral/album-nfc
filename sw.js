@@ -1,5 +1,5 @@
 // Deixa o álbum abrir mesmo sem internet (praia costuma ter sinal ruim)
-const CACHE = 'album-nfc-v5';
+const CACHE = 'album-nfc-v6';
 const ASSETS = ['./', 'index.html', 'style.css', 'app.js', 'icon.svg', 'manifest.webmanifest'];
 
 self.addEventListener('install', (e) => {
